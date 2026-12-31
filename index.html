@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My 2027</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png.PNG">
+<style>
+body{margin:0 auto;max-width:560px;padding:16px 16px 90px;background:#f2f4f1;color:#17241f;font-family:Inter,system-ui,sans-serif}
+.c{background:#fff;border-radius:16px;padding:12px 14px;margin:10px 0}
+.r{display:flex;gap:8px;align-items:center;min-height:44px}.r span{flex:1}
+input,select,textarea,button{font:16px inherit;min-height:44px;border-radius:10px;border:1px solid #c5cec8;padding:6px 10px;box-sizing:border-box}
+input[type=checkbox]{width:22px;min-height:22px}textarea,.w{width:100%;margin:4px 0}
+button{background:#1f5c48;color:#fff;border:0}.q{background:#e3e8e4;color:#17241f}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#fff}nav button{flex:1;padding:4px;font-size:13px}
+progress{width:100%;accent-color:#1f5c48}small{color:#4f5d57}
+</style></head><body><main id="m"></main><nav id="n"></nav>
+<script>
+const K='my2027';let d={goals:[],tasks:[],habits:[],reviews:{}},tab='Today',ok=true;
+try{d=JSON.parse(localStorage.getItem(K))||d}catch(e){ok=false}
+const save=()=>{if(ok)try{localStorage.setItem(K,JSON.stringify(d))}catch(e){alert('Could not save. Export a backup now.')}draw()};
+const day=(o=0)=>{const x=new Date();x.setDate(x.getDate()+o);return x.toLocaleDateString('en-CA')};
+const week=()=>{const n=(new Date().getDay()+6)%7;return[...Array(7)].map((_,i)=>day(i-n))};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const val=i=>document.getElementById(i).value.trim();
+const find=(l,i)=>d[l].find(x=>x.id===i);
+const pct=g=>Math.min(100,Math.round(g.done/g.target*100));
+const year=()=>{let a=0,w=0;d.goals.filter(g=>!g.paused).forEach(g=>{a+=pct(g)*g.p;w+=g.p});return w?Math.round(a/w):0};
+const hits=h=>week().filter(x=>h.log[x]).length;
+function addTask(){if(!val('t'))return;d.tasks.push({id:id(),t:val('t'),date:val('td')||day(),g:val('tg'),done:false,moves:0});save()}
+function tick(i){const t=find('tasks',i);t.done=!t.done;const g=find('goals',t.g);if(g)g.done=Math.max(0,g.done+(t.done?1:-1));save()}
+function move(i){const t=find('tasks',i);t.date=day(1);t.moves++;save()}
+function del(l,i){if(confirm('Delete this?')){d[l]=d[l].filter(x=>x.id!==i);save()}}
+function addGoal(){if(!val('gn')||!(+val('gt')>0))return alert('Add a name and a target number.');d.goals.push({id:id(),n:val('gn'),target:+val('gt'),done:0,p:+val('gp'),due:val('gd'),paused:false});save()}
+function editGoal(i){const g=find('goals',i);const n=prompt('Goal name',g.n),t=prompt('Target number',g.target),c=prompt('Progress so far',g.done),u=prompt('Deadline (YYYY-MM-DD)',g.due);if(n)g.n=n;if(+t>0)g.target=+t;if(c!==null&&+c>=0)g.done=+c;if(u!==null)g.due=u;save()}
+function pause(i){const g=find('goals',i);g.paused=!g.paused;save()}
+function addHabit(){if(!val('hn'))return;d.habits.push({id:id(),n:val('hn'),per:+val('hp'),log:{}});save()}
+function mark(i){const h=find('habits',i);const on=!h.log[day()];on?h.log[day()]=1:delete h.log[day()];const g=find('goals',h.g);if(g)g.done=Math.max(0,g.done+(on?1:-1));save()}
+function review(){d.reviews[week()[0]]={a:val('a'),b:val('b'),c:val('c')};save();alert('Review saved.')}
+function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='my2027-backup-'+day()+'.json';a.click()}
+async function imp(f){try{const x=JSON.parse(await f.text());if(!Array.isArray(x.goals)||!Array.isArray(x.tasks)||!Array.isArray(x.habits))throw 0;if(confirm('Replace everything on this device with this file?')){d={reviews:{},...x};ok=true;save()}}catch(e){alert('That file is not a backup from this app.')}}
+const task=t=>`<div class="r"><input type="checkbox" ${t.done?'checked':''} onchange="tick('${t.id}')"><span>${esc(t.t)}<br><small>${t.date}${t.moves>2?' · Moved '+t.moves+' times. Make it smaller?':''}</small></span><button class="q" onclick="move('${t.id}')">Tomorrow</button><button class="q" aria-label="Delete" onclick="del('tasks','${t.id}')">✕</button></div>`;
+const habit=h=>`<div class="r"><input type="checkbox" ${h.log[day()]?'checked':''} onchange="mark('${h.id}')"><span>${esc(h.n)}<br><small>${hits(h)} of ${h.per} this week</small></span><button class="q" aria-label="Delete" onclick="del('habits','${h.id}')">✕</button></div>`;
+function draw(){
+const due=d.tasks.filter(t=>t.date<=day()&&(!t.done||t.date===day())),n=(new Date().getDay()+6)%7+1;
+const slip=d.habits.filter(h=>h.per*n/7-hits(h)>=2);
+const V={
+Today:()=>`<h1>${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</h1><div class="c">2027 goals: ${year()}%<progress max="100" value="${year()}"></progress></div>${slip.map(h=>`<div class="c">${esc(h.n)} is slipping. Try a smaller version today.</div>`).join('')}<div class="c">${due.map(task).join('')||'Add your first task below.'}</div><div class="c"><input class="w" id="t" placeholder="New task"><input class="w" id="td" type="date" value="${day()}"><select class="w" id="tg"><option value="">No goal</option>${d.goals.map(g=>`<option value="${g.id}">Counts toward: ${esc(g.n)}</option>`).join('')}</select><button class="w" onclick="addTask()">Add task</button></div><div class="c">${d.habits.map(habit).join('')||'No habits yet.'}</div>`,
+Goals:()=>`<h1>Goals</h1>${d.goals.map(g=>`<div class="c"><b>${esc(g.n)}</b>${g.paused?' (paused)':''}<progress max="100" value="${pct(g)}"></progress><small>${g.done} of ${g.target}. ${g.due?'Due '+g.due:''}</small><div class="r"><button class="q" onclick="editGoal('${g.id}')">Edit</button><button class="q" onclick="pause('${g.id}')">${g.paused?'Resume':'Pause'}</button><button class="q" onclick="del('goals','${g.id}')">Delete</button></div></div>`).join('')}<div class="c"><input class="w" id="gn" placeholder="New goal"><input class="w" id="gt" type="number" placeholder="Target number, e.g. 24"><input class="w" id="gd" type="date" aria-label="Deadline"><select class="w" id="gp"><option value="3">High</option><option value="2">Supporting</option><option value="1">Maintenance</option></select><button class="w" onclick="addGoal()">Add goal</button></div>`,
+Habits:()=>`<h1>Habits</h1><div class="c">${d.habits.map(habit).join('')||'No habits yet.'}</div><div class="c"><input class="w" id="hn" placeholder="New habit"><select class="w" id="hp">${[7,6,5,4,3,2,1].map(x=>`<option value="${x}">${x} times a week</option>`).join('')}</select><button class="w" onclick="addHabit()">Add habit</button></div>`,
+Review:()=>{const r=d.reviews[week()[0]]||{};const s=[...d.habits].sort((a,b)=>hits(b)/b.per-hits(a)/a.per);return`<h1>Your week</h1><div class="c">${s.length?`Going well: ${esc(s[0].n)}, ${hits(s[0])} of ${s[0].per}.<br>Needs care: ${esc(s[s.length-1].n)}, ${hits(s[s.length-1])} of ${s[s.length-1].per}.`:'Add habits to see your assessment.'}<br>Tasks done: ${d.tasks.filter(t=>t.done&&week().includes(t.date)).length}</div>${[['a','What did I get done?','a'],['b','What slipped, and why?','b'],['c','Next week’s three priorities','c']].map(q=>`<label>${q[1]}<textarea id="${q[0]}" rows="3">${esc(r[q[2]]||'')}</textarea></label>`).join('')}<button class="w" onclick="review()">Save review</button>`},
+Backup:()=>`<h1>Backup</h1><div class="c">${ok?'Your data is saved on this device only.':'Saved data could not be read, so nothing will be overwritten.'}<button class="w" onclick="exp()">Export backup</button><label>Import a file<input class="w" type="file" accept=".json" onchange="imp(this.files[0])"></label></div>`};
+document.getElementById('m').innerHTML=V[tab]();
+document.getElementById('n').innerHTML=Object.keys(V).map(k=>`<button class="${k===tab?'':'q'}" onclick="tab='${k}';draw()">${k}</button>`).join('')}
+draw();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
