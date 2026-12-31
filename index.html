@@ -8,13 +8,15 @@ input,select,textarea,button{font:16px inherit;min-height:44px;border-radius:10p
 input[type=checkbox]{width:22px;min-height:22px}textarea,.w{width:100%;margin:4px 0}
 button{background:#1f5c48;color:#fff;border:0}.q{background:#e3e8e4;color:#17241f}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#fff}nav button{flex:1;padding:4px;font-size:13px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}
 progress{width:100%;accent-color:#1f5c48}small{color:#4f5d57}
 </style></head><body><main id="m"></main><nav id="n"></nav>
 <script>
 const K='my2027';let d={goals:[],tasks:[],habits:[],reviews:{}},tab='Today',ok=true;
 try{d=JSON.parse(localStorage.getItem(K))||d}catch(e){ok=false}
-const save=()=>{if(ok)try{localStorage.setItem(K,JSON.stringify(d))}catch(e){alert('Could not save. Export a backup now.')}draw()};
+const save=()=>{d.habits.forEach(h=>h.since=h.since||day());if(ok)try{localStorage.setItem(K,JSON.stringify(d))}catch(e){alert('Could not save. Export a backup now.')}draw()};
 const day=(o=0)=>{const x=new Date();x.setDate(x.getDate()+o);return x.toLocaleDateString('en-CA')};
+function prep(){d.money=d.money||[];let n=0;d.habits.forEach(h=>{if(!h.since){h.since=day();n=1}});if(n&&ok)try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}}
 const week=()=>{const n=(new Date().getDay()+6)%7;return[...Array(7)].map((_,i)=>day(i-n))};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -33,20 +35,30 @@ function pause(i){const g=find('goals',i);g.paused=!g.paused;save()}
 function addHabit(){if(!val('hn'))return;d.habits.push({id:id(),n:val('hn'),per:+val('hp'),log:{}});save()}
 function mark(i){const h=find('habits',i);const on=!h.log[day()];on?h.log[day()]=1:delete h.log[day()];const g=find('goals',h.g);if(g)g.done=Math.max(0,g.done+(on?1:-1));save()}
 function review(){d.reviews[week()[0]]={a:val('a'),b:val('b'),c:val('c')};save();alert('Review saved.')}
+function addMoney(){const a=+val('ma');if(!(a>0))return alert('Enter an amount above zero.');d.money.push({id:id(),type:val('mt'),a,note:val('mn'),date:val('md')||day()});save()}
+function setNum(k,q){const v=prompt(q,d[k]||'');if(v===null)return;const x=+v.replace(/[^0-9.]/g,'');d[k]=x;save()}
+const naira=x=>'₦'+x.toLocaleString('en-NG');
+const total=(t,m)=>d.money.filter(x=>x.type===t&&(!m||x.date.startsWith(m))).reduce((s,x)=>s+x.a,0);
+function money(){const m=day().slice(0,7),sv=total('Saved')-total('Took from savings'),sp=total('Expense',m),g=d.target||0,b=d.budget||0;
+return`<h1>Money</h1><div class="c"><b>Savings: ${naira(sv)}</b>${g?`<progress max="${g}" value="${Math.max(0,sv)}"></progress><small>${Math.round(sv/g*100)}% of ${naira(g)}</small>`:''}<button class="w q" onclick="setNum('target','Savings target in naira')">Set savings target</button></div>
+<div class="c">This month<br>Income: ${naira(total('Income',m))}<br>Spent: ${naira(sp)}${b?' of '+naira(b)+' budget':''}<br>Invested: ${naira(total('Invested',m))}<button class="w q" onclick="setNum('budget','Monthly spending budget in naira')">Set monthly budget</button></div>
+<div class="c"><select class="w" id="mt">${['Expense','Income','Saved','Took from savings','Invested'].map(t=>`<option>${t}</option>`).join('')}</select><input class="w" id="ma" type="number" inputmode="decimal" placeholder="Amount"><input class="w" id="mn" placeholder="Note"><input class="w" id="md" type="date" value="${day()}"><button class="w" onclick="addMoney()">Add entry</button></div>
+<div class="c">${[...d.money].sort((a,c)=>c.date.localeCompare(a.date)).slice(0,30).map(x=>`<div class="r"><span>${x.type}: ${naira(x.a)}<br><small>${x.date} ${esc(x.note)}</small></span><button class="q" aria-label="Delete" onclick="del('money','${x.id}')">✕</button></div>`).join('')||'No entries yet.'}</div>`}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='my2027-backup-'+day()+'.json';a.click()}
-async function imp(f){try{const x=JSON.parse(await f.text());if(!Array.isArray(x.goals)||!Array.isArray(x.tasks)||!Array.isArray(x.habits))throw 0;if(confirm('Replace everything on this device with this file?')){d={reviews:{},...x};ok=true;save()}}catch(e){alert('That file is not a backup from this app.')}}
+async function imp(f){try{const x=JSON.parse(await f.text());if(!Array.isArray(x.goals)||!Array.isArray(x.tasks)||!Array.isArray(x.habits))throw 0;if(confirm('Replace everything on this device with this file?')){d={reviews:{},...x};ok=true;prep();save()}}catch(e){alert('That file is not a backup from this app.')}}
 const task=t=>`<div class="r"><input type="checkbox" ${t.done?'checked':''} onchange="tick('${t.id}')"><span>${esc(t.t)}<br><small>${t.date}${t.moves>2?' · Moved '+t.moves+' times. Make it smaller?':''}</small></span><button class="q" onclick="move('${t.id}')">Tomorrow</button><button class="q" aria-label="Delete" onclick="del('tasks','${t.id}')">✕</button></div>`;
 const habit=h=>`<div class="r"><input type="checkbox" ${h.log[day()]?'checked':''} onchange="mark('${h.id}')"><span>${esc(h.n)}<br><small>${hits(h)} of ${h.per} this week</small></span><button class="q" aria-label="Delete" onclick="del('habits','${h.id}')">✕</button></div>`;
 function draw(){
 const due=d.tasks.filter(t=>t.date<=day()&&(!t.done||t.date===day())),n=(new Date().getDay()+6)%7+1;
-const slip=d.habits.filter(h=>h.per*n/7-hits(h)>=2);
+const slip=d.habits.filter(h=>h.per*week().slice(0,n-1).filter(x=>x>=h.since).length/7-hits(h)>=2);
 const V={
 Today:()=>`<h1>${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</h1><div class="c">2027 goals: ${year()}%<progress max="100" value="${year()}"></progress></div>${slip.map(h=>`<div class="c">${esc(h.n)} is slipping. Try a smaller version today.</div>`).join('')}<div class="c">${due.map(task).join('')||'Add your first task below.'}</div><div class="c"><input class="w" id="t" placeholder="New task"><input class="w" id="td" type="date" value="${day()}"><select class="w" id="tg"><option value="">No goal</option>${d.goals.map(g=>`<option value="${g.id}">Counts toward: ${esc(g.n)}</option>`).join('')}</select><button class="w" onclick="addTask()">Add task</button></div><div class="c">${d.habits.map(habit).join('')||'No habits yet.'}</div>`,
 Goals:()=>`<h1>Goals</h1>${d.goals.map(g=>`<div class="c"><b>${esc(g.n)}</b>${g.paused?' (paused)':''}<progress max="100" value="${pct(g)}"></progress><small>${g.done} of ${g.target}. ${g.due?'Due '+g.due:''}</small><div class="r"><button class="q" onclick="editGoal('${g.id}')">Edit</button><button class="q" onclick="pause('${g.id}')">${g.paused?'Resume':'Pause'}</button><button class="q" onclick="del('goals','${g.id}')">Delete</button></div></div>`).join('')}<div class="c"><input class="w" id="gn" placeholder="New goal"><input class="w" id="gt" type="number" placeholder="Target number, e.g. 24"><input class="w" id="gd" type="date" aria-label="Deadline"><select class="w" id="gp"><option value="3">High</option><option value="2">Supporting</option><option value="1">Maintenance</option></select><button class="w" onclick="addGoal()">Add goal</button></div>`,
 Habits:()=>`<h1>Habits</h1><div class="c">${d.habits.map(habit).join('')||'No habits yet.'}</div><div class="c"><input class="w" id="hn" placeholder="New habit"><select class="w" id="hp">${[7,6,5,4,3,2,1].map(x=>`<option value="${x}">${x} times a week</option>`).join('')}</select><button class="w" onclick="addHabit()">Add habit</button></div>`,
 Review:()=>{const r=d.reviews[week()[0]]||{};const s=[...d.habits].sort((a,b)=>hits(b)/b.per-hits(a)/a.per);return`<h1>Your week</h1><div class="c">${s.length?`Going well: ${esc(s[0].n)}, ${hits(s[0])} of ${s[0].per}.<br>Needs care: ${esc(s[s.length-1].n)}, ${hits(s[s.length-1])} of ${s[s.length-1].per}.`:'Add habits to see your assessment.'}<br>Tasks done: ${d.tasks.filter(t=>t.done&&week().includes(t.date)).length}</div>${[['a','What did I get done?','a'],['b','What slipped, and why?','b'],['c','Next week’s three priorities','c']].map(q=>`<label>${q[1]}<textarea id="${q[0]}" rows="3">${esc(r[q[2]]||'')}</textarea></label>`).join('')}<button class="w" onclick="review()">Save review</button>`},
+Money:money,
 Backup:()=>`<h1>Backup</h1><div class="c">${ok?'Your data is saved on this device only.':'Saved data could not be read, so nothing will be overwritten.'}<button class="w" onclick="exp()">Export backup</button><label>Import a file<input class="w" type="file" accept=".json" onchange="imp(this.files[0])"></label></div>`};
 document.getElementById('m').innerHTML=V[tab]();
 document.getElementById('n').innerHTML=Object.keys(V).map(k=>`<button class="${k===tab?'':'q'}" onclick="tab='${k}';draw()">${k}</button>`).join('')}
-draw();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+prep();draw();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
